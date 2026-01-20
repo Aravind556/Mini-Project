@@ -1,0 +1,7 @@
+<additional>
+    <!-- Charging Station 0 -->
+    <chargingStation id="cs_0" lane="e_n_4_4_to_n_4_5_0" startPos="20" endPos="30" power="8000" efficiency="0.95" rechargeDelay="0" chargeDelay="0"/>
+
+    <!-- Charging Station 1 -->
+    <chargingStation id="cs_1" lane="e_n_5_5_to_n_5_4_0" startPos="20" endPos="30" power="8000" efficiency="0.95" rechargeDelay="0" chargeDelay="0"/>
+</additional>

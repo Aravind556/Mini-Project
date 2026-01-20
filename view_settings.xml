@@ -1,0 +1,6 @@
+<viewsettings>
+    <scheme name="real world"/>
+    <viewport zoom="200" x="200" y="200"/>
+    <delay value="100"/>
+    <pois showSize="1" showDetail="1" showName="1"/>
+</viewsettings>

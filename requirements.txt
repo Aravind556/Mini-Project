@@ -1,0 +1,6 @@
+numpy
+sumolib
+traci
+gymnasium
+pandas
+matplotlib

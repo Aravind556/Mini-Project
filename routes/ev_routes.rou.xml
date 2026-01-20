@@ -1,0 +1,48 @@
+<routes>
+    <vType id="electric_car" accel="0.8" decel="4.5" sigma="0.5" length="5" minGap="2.5" maxSpeed="16.67" guiShape="evehicle" emissionClass="Energy/unknown">
+        <param key="has.battery.device" value="true"/>
+        <param key="device.battery.capacity" value="2000"/>
+        <param key="device.battery.chargeLevel" value="1500"/>
+        <param key="maximumPower" value="1000"/>
+        <param key="mass" value="1000"/>
+        <param key="frontSurfaceArea" value="2.0"/>
+        <param key="airDragCoefficient" value="0.3"/>
+        <param key="rotatingMass" value="0.01"/>
+        <param key="radialDragCoefficient" value="0.0"/>
+        <param key="rollDragCoefficient" value="0.01"/>
+        <param key="constantPowerIntake" value="100"/>
+        <param key="propulsionEfficiency" value="0.9"/>
+        <param key="recuperationEfficiency" value="0.4"/>
+        <param key="device.battery.stoppingThreshold" value="0.05"/> 
+    </vType>
+    <flow id="ev_0" type="electric_car" begin="0" end="10" number="1" from="e_n_3_3_to_n_3_4" to="e_n_4_5_to_n_3_5"/>
+    <flow id="ev_1" type="electric_car" begin="0" end="10" number="1" from="e_n_2_2_to_n_2_3" to="e_n_1_6_to_n_1_5"/>
+    <flow id="ev_2" type="electric_car" begin="0" end="10" number="1" from="e_n_4_2_to_n_3_2" to="e_n_3_3_to_n_3_2"/>
+    <flow id="ev_3" type="electric_car" begin="0" end="10" number="1" from="e_n_1_2_to_n_1_1" to="e_n_4_5_to_n_3_5"/>
+    <flow id="ev_4" type="electric_car" begin="0" end="10" number="1" from="e_n_1_3_to_n_2_3" to="e_n_6_0_to_n_5_0"/>
+    <flow id="ev_5" type="electric_car" begin="0" end="10" number="1" from="e_n_7_5_to_n_7_4" to="e_n_4_3_to_n_4_2"/>
+    <flow id="ev_6" type="electric_car" begin="0" end="10" number="1" from="e_n_5_7_to_n_5_6" to="e_n_3_3_to_n_3_4"/>
+    <flow id="ev_7" type="electric_car" begin="0" end="10" number="1" from="e_n_0_3_to_n_0_4" to="e_n_2_5_to_n_3_5"/>
+    <flow id="ev_8" type="electric_car" begin="0" end="10" number="1" from="e_n_4_0_to_n_4_1" to="e_n_6_7_to_n_6_6"/>
+    <flow id="ev_9" type="electric_car" begin="0" end="10" number="1" from="e_n_6_4_to_n_6_3" to="e_n_0_2_to_n_0_1"/>
+    <flow id="ev_10" type="electric_car" begin="0" end="10" number="1" from="e_n_5_6_to_n_6_6" to="e_n_5_4_to_n_5_3"/>
+    <flow id="ev_11" type="electric_car" begin="0" end="10" number="1" from="e_n_4_6_to_n_3_6" to="e_n_1_0_to_n_0_0"/>
+    <flow id="ev_12" type="electric_car" begin="0" end="10" number="1" from="e_n_6_5_to_n_5_5" to="e_n_2_3_to_n_2_2"/>
+    <flow id="ev_13" type="electric_car" begin="0" end="10" number="1" from="e_n_5_2_to_n_5_1" to="e_n_7_2_to_n_7_1"/>
+    <flow id="ev_14" type="electric_car" begin="0" end="10" number="1" from="e_n_6_7_to_n_6_6" to="e_n_3_4_to_n_3_3"/>
+    <flow id="ev_15" type="electric_car" begin="0" end="10" number="1" from="e_n_6_3_to_n_7_3" to="e_n_1_0_to_n_2_0"/>
+    <flow id="ev_16" type="electric_car" begin="0" end="10" number="1" from="e_n_1_3_to_n_2_3" to="e_n_2_1_to_n_2_2"/>
+    <flow id="ev_17" type="electric_car" begin="0" end="10" number="1" from="e_n_5_5_to_n_4_5" to="e_n_4_1_to_n_5_1"/>
+    <flow id="ev_18" type="electric_car" begin="0" end="10" number="1" from="e_n_6_1_to_n_6_2" to="e_n_1_5_to_n_0_5"/>
+    <flow id="ev_19" type="electric_car" begin="0" end="10" number="1" from="e_n_4_3_to_n_4_4" to="e_n_1_5_to_n_0_5"/>
+    <flow id="ev_20" type="electric_car" begin="0" end="10" number="1" from="e_n_6_4_to_n_6_5" to="e_n_4_2_to_n_5_2"/>
+    <flow id="ev_21" type="electric_car" begin="0" end="10" number="1" from="e_n_6_3_to_n_6_2" to="e_n_0_1_to_n_1_1"/>
+    <flow id="ev_22" type="electric_car" begin="0" end="10" number="1" from="e_n_7_7_to_n_7_6" to="e_n_6_3_to_n_5_3"/>
+    <flow id="ev_23" type="electric_car" begin="0" end="10" number="1" from="e_n_5_5_to_n_5_4" to="e_n_1_1_to_n_2_1"/>
+    <flow id="ev_24" type="electric_car" begin="0" end="10" number="1" from="e_n_7_4_to_n_7_5" to="e_n_4_2_to_n_5_2"/>
+    <flow id="ev_25" type="electric_car" begin="0" end="10" number="1" from="e_n_3_7_to_n_2_7" to="e_n_7_6_to_n_7_7"/>
+    <flow id="ev_26" type="electric_car" begin="0" end="10" number="1" from="e_n_5_3_to_n_6_3" to="e_n_4_2_to_n_3_2"/>
+    <flow id="ev_27" type="electric_car" begin="0" end="10" number="1" from="e_n_6_6_to_n_7_6" to="e_n_2_4_to_n_2_5"/>
+    <flow id="ev_28" type="electric_car" begin="0" end="10" number="1" from="e_n_5_1_to_n_5_2" to="e_n_4_3_to_n_3_3"/>
+    <flow id="ev_29" type="electric_car" begin="0" end="10" number="1" from="e_n_5_6_to_n_6_6" to="e_n_6_0_to_n_6_1"/>
+</routes>
