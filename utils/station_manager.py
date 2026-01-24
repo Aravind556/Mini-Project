@@ -15,6 +15,34 @@ class StationManager:
                 "edge": "e_n_5_5_to_n_5_4",
                 "pos": 25.0,
                 "wait_time_per_car": 300
+            },
+            "cs_2": {
+                "queue": 0,
+                "power": 20000,
+                "edge": "e_n_1_1_to_n_1_2",
+                "pos": 25.0,
+                "wait_time_per_car": 300
+            },
+            "cs_3": {
+                "queue": 0,
+                "power": 20000,
+                "edge": "e_n_7_7_to_n_7_6",
+                "pos": 25.0,
+                "wait_time_per_car": 300
+            },
+            "cs_4": {
+                "queue": 0,
+                "power": 20000,
+                "edge": "e_n_3_3_to_n_3_4",
+                "pos": 25.0,
+                "wait_time_per_car": 300
+            },
+            "cs_5": {
+                "queue": 0,
+                "power": 20000,
+                "edge": "e_n_6_6_to_n_6_5",
+                "pos": 25.0,
+                "wait_time_per_car": 300
             }
         }
     

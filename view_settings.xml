@@ -2,5 +2,5 @@
     <scheme name="real world"/>
     <viewport zoom="200" x="200" y="200"/>
     <delay value="100"/>
-    <pois showSize="1" showDetail="1" showName="1"/>
+    <pois showSize="0.10" showDetail="1" showName="1" showType="1" nameSize="50.00" typeSize="50.00" nameColor="255,255,255" typeColor="255,255,255"/>
 </viewsettings>
