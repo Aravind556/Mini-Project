@@ -1,7 +1,19 @@
 <additional>
     <!-- Charging Station 0 -->
-    <chargingStation id="cs_0" lane="e_n_4_4_to_n_4_5_0" startPos="20" endPos="30" power="8000" efficiency="0.95" rechargeDelay="0" chargeDelay="0"/>
+    <chargingStation id="cs_0" lane="e_n_4_4_to_n_4_5_0" startPos="5" endPos="45" power="300000" efficiency="0.95" rechargeDelay="0" chargeDelay="0"/>
 
     <!-- Charging Station 1 -->
-    <chargingStation id="cs_1" lane="e_n_5_5_to_n_5_4_0" startPos="20" endPos="30" power="8000" efficiency="0.95" rechargeDelay="0" chargeDelay="0"/>
+    <chargingStation id="cs_1" lane="e_n_5_5_to_n_5_4_0" startPos="5" endPos="45" power="300000" efficiency="0.95" rechargeDelay="0" chargeDelay="0"/>
+
+    <!-- Charging Station 2 (Bottom Left) -->
+    <chargingStation id="cs_2" lane="e_n_1_1_to_n_1_2_0" startPos="5" endPos="45" power="300000" efficiency="0.95" rechargeDelay="0" chargeDelay="0"/>
+
+    <!-- Charging Station 3 (Top Right) -->
+    <chargingStation id="cs_3" lane="e_n_7_7_to_n_7_6_0" startPos="5" endPos="45" power="300000" efficiency="0.95" rechargeDelay="0" chargeDelay="0"/>
+
+    <!-- Charging Station 4 (Mid Left) -->
+    <chargingStation id="cs_4" lane="e_n_3_3_to_n_3_4_0" startPos="5" endPos="45" power="300000" efficiency="0.95" rechargeDelay="0" chargeDelay="0"/>
+
+    <!-- Charging Station 5 (New) -->
+    <chargingStation id="cs_5" lane="e_n_6_6_to_n_6_5_0" startPos="5" endPos="45" power="300000" efficiency="0.95" rechargeDelay="0" chargeDelay="0"/>
 </additional>

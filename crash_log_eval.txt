@@ -1,0 +1,22 @@
+Traceback (most recent call last):
+  File "C:\My Files\Documents\SRM\Minor_Project\FMS\Mini-Project\rl\evaluate.py", line 53, in <module>
+    evaluate()
+    ~~~~~~~~^^
+  File "C:\My Files\Documents\SRM\Minor_Project\FMS\Mini-Project\rl\evaluate.py", line 35, in evaluate
+    obs_dict, rewards, terminated, truncated, info = env.step(action_dict)
+                                                     ~~~~~~~~^^^^^^^^^^^^^
+  File "C:\My Files\Documents\SRM\Minor_Project\FMS\Mini-Project\env\ev_charging_env.py", line 371, in step
+    # FINAL VIZ UPDATE (Ensures charging status is accurate in counts)
+  File "C:\My Files\Documents\SRM\Minor_Project\FMS\Mini-Project\env\ev_charging_env.py", line 306, in _update_visualization
+    print(f"\r[DASHBOARD Step {self.sim_step}] {dash}", end="")
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\My Files\Documents\SRM\Minor_Project\FMS\Mini-Project\utils\dashboard.py", line 39, in update
+    self.labels[sid]["charging"].config(text=str(data["charging"]))
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\praya\AppData\Local\Programs\Python\Python313\Lib\tkinter\__init__.py", line 1822, in configure
+    return self._configure('configure', cnf, kw)
+           ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\praya\AppData\Local\Programs\Python\Python313\Lib\tkinter\__init__.py", line 1812, in _configure
+    self.tk.call(_flatten((self._w, cmd)) + self._options(cnf))
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_tkinter.TclError: invalid command name ".!label5"
