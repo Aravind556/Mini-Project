@@ -48,9 +48,9 @@ def main():
     build_network()
     
     print("Select mode:")
-    print("1. Train Agent (100 episodes)")
+    print("1. Train Agent (50 episodes)")
     print("2. Evaluate Agent (GUI)")
-    print("3. Train Agent (Headless/Fast)")
+    print("3. Train Agent (Headless - 10 episodes)")
     
     choice = input("Enter choice (1/2/3): ")
     

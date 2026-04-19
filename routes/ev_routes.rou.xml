@@ -1,34 +1,147 @@
 <routes>
-    <vType id="electric_car" accel="0.8" decel="4.5" sigma="0.5" length="5" minGap="2.5" maxSpeed="16.67" guiShape="evehicle" emissionClass="Energy/unknown">
+    <vType id="electric_car" accel="2.5" decel="4.5" sigma="0.5" length="4.5" minGap="2.5" maxSpeed="55.0" guiShape="evehicle" emissionClass="Energy/unknown">
         <param key="has.battery.device" value="true"/>
         <param key="device.battery.capacity" value="15000"/>
-        <param key="device.battery.chargeLevel" value="15000"/>
         <param key="maximumPower" value="1000"/>
         <param key="mass" value="1000"/>
         <param key="frontSurfaceArea" value="2.0"/>
         <param key="airDragCoefficient" value="0.3"/>
-        <param key="rotatingMass" value="0.01"/>
-        <param key="radialDragCoefficient" value="0.0"/>
-        <param key="rollDragCoefficient" value="0.01"/>
-        <param key="constantPowerIntake" value="45000"/>
+        <param key="constantPowerIntake" value="25000"/>
         <param key="propulsionEfficiency" value="0.9"/>
-        <param key="recuperationEfficiency" value="0.4"/>
-        <param key="device.battery.stoppingThreshold" value="0.05"/> 
     </vType>
-    <flow id="ev_0" type="electric_car" begin="0" end="10" number="1" from="e_n_3_3_to_n_3_4" to="e_n_4_5_to_n_3_5"/>
-    <flow id="ev_1" type="electric_car" begin="0" end="10" number="1" from="e_n_2_2_to_n_2_3" to="e_n_1_6_to_n_1_5"/>
-    <flow id="ev_2" type="electric_car" begin="0" end="10" number="1" from="e_n_4_2_to_n_3_2" to="e_n_3_3_to_n_3_2"/>
-    <flow id="ev_3" type="electric_car" begin="0" end="10" number="1" from="e_n_1_2_to_n_1_1" to="e_n_4_5_to_n_3_5"/>
-    <flow id="ev_4" type="electric_car" begin="0" end="10" number="1" from="e_n_1_3_to_n_2_3" to="e_n_6_0_to_n_5_0"/>
-    <flow id="ev_5" type="electric_car" begin="0" end="10" number="1" from="e_n_7_5_to_n_7_4" to="e_n_4_3_to_n_4_2"/>
-    <flow id="ev_6" type="electric_car" begin="0" end="10" number="1" from="e_n_5_7_to_n_5_6" to="e_n_3_3_to_n_3_4"/>
-    <flow id="ev_7" type="electric_car" begin="0" end="10" number="1" from="e_n_0_3_to_n_0_4" to="e_n_2_5_to_n_3_5"/>
-    <flow id="ev_8" type="electric_car" begin="0" end="10" number="1" from="e_n_4_0_to_n_4_1" to="e_n_6_7_to_n_6_6"/>
-    <flow id="ev_9" type="electric_car" begin="0" end="10" number="1" from="e_n_6_4_to_n_6_3" to="e_n_0_2_to_n_0_1"/>
-    <flow id="ev_10" type="electric_car" begin="0" end="10" number="1" from="e_n_5_6_to_n_6_6" to="e_n_5_4_to_n_5_3"/>
-    <flow id="ev_11" type="electric_car" begin="0" end="10" number="1" from="e_n_4_6_to_n_3_6" to="e_n_1_0_to_n_0_0"/>
-    <flow id="ev_12" type="electric_car" begin="0" end="10" number="1" from="e_n_6_5_to_n_5_5" to="e_n_2_3_to_n_2_2"/>
-    <flow id="ev_13" type="electric_car" begin="0" end="10" number="1" from="e_n_5_2_to_n_5_1" to="e_n_7_2_to_n_7_1"/>
-    <flow id="ev_14" type="electric_car" begin="0" end="10" number="1" from="e_n_6_7_to_n_6_6" to="e_n_3_4_to_n_3_3"/>
-
+    <trip id="BACKGROUND_0" type="electric_car" depart="1" from="e_n_0_6_to_n_0_7" to="e_n_3_1_to_n_3_2">
+        <param key="device.battery.charge" value="10495"/>
+    </trip>
+    <trip id="BACKGROUND_1" type="electric_car" depart="1" from="e_n_0_0_to_n_0_1" to="e_n_5_4_to_n_6_4">
+        <param key="device.battery.charge" value="9542"/>
+    </trip>
+    <trip id="BACKGROUND_2" type="electric_car" depart="1" from="e_n_6_0_to_n_7_0" to="e_n_4_2_to_n_3_2">
+        <param key="device.battery.charge" value="10721"/>
+    </trip>
+    <trip id="BACKGROUND_3" type="electric_car" depart="1" from="e_n_1_7_to_n_0_7" to="e_n_6_7_to_n_6_6">
+        <param key="device.battery.charge" value="12034"/>
+    </trip>
+    <trip id="BACKGROUND_4" type="electric_car" depart="1" from="e_n_1_7_to_n_0_7" to="e_n_1_2_to_n_2_2">
+        <param key="device.battery.charge" value="9398"/>
+    </trip>
+    <trip id="BACKGROUND_5" type="electric_car" depart="1" from="e_n_0_7_to_n_0_6" to="e_n_0_1_to_n_0_0">
+        <param key="device.battery.charge" value="9398"/>
+    </trip>
+    <trip id="BACKGROUND_6" type="electric_car" depart="1" from="e_n_0_6_to_n_0_7" to="e_n_5_2_to_n_5_1">
+        <param key="device.battery.charge" value="12118"/>
+    </trip>
+    <trip id="BACKGROUND_7" type="electric_car" depart="1" from="e_n_0_1_to_n_0_0" to="e_n_5_6_to_n_5_5">
+        <param key="device.battery.charge" value="10901"/>
+    </trip>
+    <trip id="BACKGROUND_8" type="electric_car" depart="1" from="e_n_7_6_to_n_7_7" to="e_n_5_4_to_n_5_3">
+        <param key="device.battery.charge" value="9045"/>
+    </trip>
+    <trip id="BACKGROUND_9" type="electric_car" depart="1" from="e_n_0_0_to_n_1_0" to="e_n_2_6_to_n_2_5">
+        <param key="device.battery.charge" value="10563"/>
+    </trip>
+    <trip id="cs_1_HOTSPOT_3783" type="electric_car" depart="3783" from="e_n_5_5_to_n_5_4" to="e_n_2_4_to_n_2_5">
+        <param key="device.battery.charge" value="6054"/>
+    </trip>
+    <trip id="cs_1_HOTSPOT_3900" type="electric_car" depart="3900" from="e_n_5_5_to_n_5_4" to="e_n_6_6_to_n_7_6">
+        <param key="device.battery.charge" value="6051"/>
+    </trip>
+    <trip id="cs_4_HOTSPOT_3964" type="electric_car" depart="3964" from="e_n_2_2_to_n_2_3" to="e_n_5_1_to_n_4_1">
+        <param key="device.battery.charge" value="7112"/>
+    </trip>
+    <trip id="cs_0_HOTSPOT_4092" type="electric_car" depart="4092" from="e_n_4_4_to_n_4_5" to="e_n_2_3_to_n_3_3">
+        <param key="device.battery.charge" value="3880"/>
+    </trip>
+    <trip id="cs_4_HOTSPOT_4154" type="electric_car" depart="4154" from="e_n_2_2_to_n_2_3" to="e_n_0_0_to_n_1_0">
+        <param key="device.battery.charge" value="4162"/>
+    </trip>
+    <trip id="cs_1_HOTSPOT_4160" type="electric_car" depart="4160" from="e_n_5_5_to_n_5_4" to="e_n_5_1_to_n_5_2">
+        <param key="device.battery.charge" value="5906"/>
+    </trip>
+    <trip id="cs_0_HOTSPOT_4341" type="electric_car" depart="4341" from="e_n_4_4_to_n_4_5" to="e_n_5_5_to_n_6_5">
+        <param key="device.battery.charge" value="5230"/>
+    </trip>
+    <trip id="cs_0_HOTSPOT_4488" type="electric_car" depart="4488" from="e_n_4_4_to_n_4_5" to="e_n_2_5_to_n_2_4">
+        <param key="device.battery.charge" value="7221"/>
+    </trip>
+    <trip id="cs_2_HOTSPOT_4678" type="electric_car" depart="4678" from="e_n_3_3_to_n_3_4" to="e_n_5_4_to_n_4_4">
+        <param key="device.battery.charge" value="5387"/>
+    </trip>
+    <trip id="cs_1_HOTSPOT_4955" type="electric_car" depart="4955" from="e_n_5_5_to_n_5_4" to="e_n_5_5_to_n_6_5">
+        <param key="device.battery.charge" value="4631"/>
+    </trip>
+    <trip id="cs_0_HOTSPOT_5219" type="electric_car" depart="5219" from="e_n_4_4_to_n_4_5" to="e_n_1_3_to_n_1_2">
+        <param key="device.battery.charge" value="8948"/>
+    </trip>
+    <trip id="cs_4_HOTSPOT_6093" type="electric_car" depart="6093" from="e_n_2_2_to_n_2_3" to="e_n_6_0_to_n_5_0">
+        <param key="device.battery.charge" value="6411"/>
+    </trip>
+    <trip id="cs_4_HOTSPOT_6118" type="electric_car" depart="6118" from="e_n_2_2_to_n_2_3" to="e_n_1_3_to_n_1_2">
+        <param key="device.battery.charge" value="6851"/>
+    </trip>
+    <trip id="cs_1_HOTSPOT_6337" type="electric_car" depart="6337" from="e_n_5_5_to_n_5_4" to="e_n_3_4_to_n_3_3">
+        <param key="device.battery.charge" value="4612"/>
+    </trip>
+    <trip id="cs_1_HOTSPOT_6433" type="electric_car" depart="6433" from="e_n_5_5_to_n_5_4" to="e_n_5_5_to_n_6_5">
+        <param key="device.battery.charge" value="5933"/>
+    </trip>
+    <trip id="cs_1_HOTSPOT_6657" type="electric_car" depart="6657" from="e_n_5_5_to_n_5_4" to="e_n_6_3_to_n_6_2">
+        <param key="device.battery.charge" value="6916"/>
+    </trip>
+    <trip id="cs_1_HOTSPOT_6692" type="electric_car" depart="6692" from="e_n_5_5_to_n_5_4" to="e_n_0_7_to_n_0_6">
+        <param key="device.battery.charge" value="5023"/>
+    </trip>
+    <trip id="cs_0_HOTSPOT_7165" type="electric_car" depart="7165" from="e_n_4_4_to_n_4_5" to="e_n_3_4_to_n_4_4">
+        <param key="device.battery.charge" value="7313"/>
+    </trip>
+    <trip id="cs_0_HOTSPOT_7170" type="electric_car" depart="7170" from="e_n_4_4_to_n_4_5" to="e_n_5_6_to_n_5_5">
+        <param key="device.battery.charge" value="5849"/>
+    </trip>
+    <trip id="cs_4_HOTSPOT_7340" type="electric_car" depart="7340" from="e_n_2_2_to_n_2_3" to="e_n_1_1_to_n_1_0">
+        <param key="device.battery.charge" value="6312"/>
+    </trip>
+    <trip id="cs_4_HOTSPOT_7517" type="electric_car" depart="7517" from="e_n_2_2_to_n_2_3" to="e_n_6_7_to_n_7_7">
+        <param key="device.battery.charge" value="5847"/>
+    </trip>
+    <trip id="cs_4_HOTSPOT_7638" type="electric_car" depart="7638" from="e_n_2_2_to_n_2_3" to="e_n_7_4_to_n_7_3">
+        <param key="device.battery.charge" value="9528"/>
+    </trip>
+    <trip id="cs_4_HOTSPOT_7910" type="electric_car" depart="7910" from="e_n_2_2_to_n_2_3" to="e_n_7_4_to_n_6_4">
+        <param key="device.battery.charge" value="6729"/>
+    </trip>
+    <trip id="cs_4_HOTSPOT_7955" type="electric_car" depart="7955" from="e_n_2_2_to_n_2_3" to="e_n_6_7_to_n_7_7">
+        <param key="device.battery.charge" value="5163"/>
+    </trip>
+    <trip id="cs_3_HOTSPOT_8006" type="electric_car" depart="8006" from="e_n_6_6_to_n_6_5" to="e_n_1_0_to_n_0_0">
+        <param key="device.battery.charge" value="7983"/>
+    </trip>
+    <trip id="cs_0_HOTSPOT_8299" type="electric_car" depart="8299" from="e_n_4_4_to_n_4_5" to="e_n_0_5_to_n_1_5">
+        <param key="device.battery.charge" value="4918"/>
+    </trip>
+    <trip id="cs_4_HOTSPOT_8419" type="electric_car" depart="8419" from="e_n_2_2_to_n_2_3" to="e_n_2_1_to_n_2_2">
+        <param key="device.battery.charge" value="7063"/>
+    </trip>
+    <trip id="cs_3_HOTSPOT_8500" type="electric_car" depart="8500" from="e_n_6_6_to_n_6_5" to="e_n_4_1_to_n_3_1">
+        <param key="device.battery.charge" value="3810"/>
+    </trip>
+    <trip id="cs_3_HOTSPOT_9013" type="electric_car" depart="9013" from="e_n_6_6_to_n_6_5" to="e_n_3_4_to_n_4_4">
+        <param key="device.battery.charge" value="4757"/>
+    </trip>
+    <trip id="cs_3_HOTSPOT_9211" type="electric_car" depart="9211" from="e_n_6_6_to_n_6_5" to="e_n_5_3_to_n_5_2">
+        <param key="device.battery.charge" value="7045"/>
+    </trip>
+    <trip id="cs_0_HOTSPOT_9800" type="electric_car" depart="9800" from="e_n_4_4_to_n_4_5" to="e_n_6_3_to_n_6_4">
+        <param key="device.battery.charge" value="7857"/>
+    </trip>
+    <trip id="cs_4_HOTSPOT_9885" type="electric_car" depart="9885" from="e_n_2_2_to_n_2_3" to="e_n_1_6_to_n_0_6">
+        <param key="device.battery.charge" value="7007"/>
+    </trip>
+    <trip id="cs_2_HOTSPOT_10080" type="electric_car" depart="10080" from="e_n_3_3_to_n_3_4" to="e_n_2_3_to_n_1_3">
+        <param key="device.battery.charge" value="6576"/>
+    </trip>
+    <trip id="cs_3_HOTSPOT_10429" type="electric_car" depart="10429" from="e_n_6_6_to_n_6_5" to="e_n_5_2_to_n_6_2">
+        <param key="device.battery.charge" value="6298"/>
+    </trip>
+    <trip id="cs_0_HOTSPOT_13065" type="electric_car" depart="13065" from="e_n_4_4_to_n_4_5" to="e_n_7_3_to_n_7_2">
+        <param key="device.battery.charge" value="4532"/>
+    </trip>
 </routes>

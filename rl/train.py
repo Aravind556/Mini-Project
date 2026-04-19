@@ -49,7 +49,7 @@ class QLearningAgent:
             print("No saved model found, starting fresh.")
 
 def discretize_state(obs):
-    # Obs: [Bat, D1, Q1, D2, Q2, D3, Q3, D4, Q4, D5, Q5]
+    # Obs: [Bat, D1, Q1, D2, Q2, D3, Q3, D4, Q4, D5, Q5, D6, Q6, D7, Q7]
     
     # Simple binning
     def bin_dist(d):
@@ -63,13 +63,18 @@ def discretize_state(obs):
         return 2
         
     state_list = []
-    # 5 stations, starts at index 1
-    for i in range(5):
+    # 7 stations, starts at index 1
+    for i in range(7):
         base = 1 + i*2
-        d = obs[base]
-        q = obs[base+1]
-        state_list.append(bin_dist(d))
-        state_list.append(bin_queue(q))
+        if base < len(obs):
+            d = obs[base]
+            q = obs[base+1] if base+1 < len(obs) else 0
+            state_list.append(bin_dist(d))
+            state_list.append(bin_queue(q))
+        else:
+            # Fallback for shorter observations
+            state_list.append(2)  # Far distance
+            state_list.append(2)  # High queue
         
     return tuple(state_list)
 
@@ -79,10 +84,16 @@ def train():
     if len(sys.argv) > 1 and "--headless" in sys.argv:
         gui_mode = False
         
+    # High‑level description for anyone reading the console
+    print("=== EV CHARGING RL TRAINING ===")
+    print("This script trains a Q-learning agent that decides which charging station")
+    print("a low-battery EV should drive to in a SUMO traffic simulation.")
+    print("After each episode, we log reward, queue statistics, and charging outcomes\n.")
+    
     env = EVChargingEnv("city.sumocfg", gui=gui_mode)
     agent = QLearningAgent(env.action_space_size)
     
-    num_episodes = 50
+    num_episodes = 50 if gui_mode else 10
     
     # Logging Setup
     timestamp = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
@@ -92,18 +103,44 @@ def train():
     
     with open(log_file, "w", newline="") as f:
         writer = csv.writer(f)
-        writer.writerow(["Episode", "Total_Reward", "Steps", "Epsilon", "Avg_Q_Value"])
+        writer.writerow([
+            "Episode",           # Index of the training run
+            "Total_Reward",      # Sum of step rewards; higher is better
+            "Steps",             # Number of simulation steps in the episode
+            "Epsilon",           # Exploration rate of the Q-learning agent
+            "Avg_Q_Value",       # Average Q-value over visited state-action pairs
+            "Cars_Charged",      # Unique EVs that successfully charged
+            "Cars_Low_Battery",  # Unique EVs that ever requested help (low battery)
+            "Total_Decisions",   # How many routing decisions the agent made
+            "Avg_Queue_Length",  # Mean queue length at charging stations
+            "Max_Queue_Length",  # Longest observed queue at any station
+            "Charging_Stations_Used"  # How many distinct stations were used
+        ])
     
-    print(f"Logging training data to: {log_file}")
+    print(f"Logging training data to CSV file:\n  {log_file}\n")
+    print("CSV columns (per episode):")
+    print("  Episode, Total_Reward, Steps, Epsilon, Avg_Q_Value,")
+    print("  Cars_Charged, Cars_Low_Battery, Total_Decisions,")
+    print("  Avg_Queue_Length, Max_Queue_Length, Charging_Stations_Used\n")
+
+    # Keep track of episode-level rewards for a final summary
+    episode_rewards = []
 
     for episode in range(num_episodes):
-        print(f"Starting Episode {episode+1}")
+        print("=" * 70)
+        print(f"Starting Episode {episode+1}/{num_episodes}")
         obs_dict, info = env.reset()
         
         episode_reward = 0
         steps = 0
         total_q_values = 0
-        q_count = 0 
+        q_count = 0
+        cars_charged = set()  # Track which cars successfully charged
+        cars_low_battery = set()  # Track cars that went low on battery
+        total_decisions = 0  # Count of decisions made
+        queue_lengths = []  # Track queue lengths over episode
+        stations_used = set()  # Track which stations were used
+        
         # My env reset returns get_observations() which might be empty if no one is low bat.
         
         # We need to run step loop
@@ -120,6 +157,13 @@ def train():
                 action = agent.get_action(state)
                 action_dict[ev_id] = action
                 last_experiences[ev_id] = (state, action)
+                total_decisions += 1
+                cars_low_battery.add(ev_id)
+                
+                # Track which station was chosen (action 1-7 = cs_0 to cs_6)
+                if 1 <= action <= 7:
+                    station_idx = action - 1
+                    stations_used.add(f"cs_{station_idx}")
             
             # Step
             next_obs_dict, rewards, terminated, truncated, info = env.step(action_dict)
@@ -166,6 +210,22 @@ def train():
                  q_val = agent.q_table[state][action]
                  total_q_values += q_val
                  q_count += 1
+            
+            # Track charging status and queue lengths from environment
+            # Check if any vehicles are charging
+            try:
+                # Access environment's station manager if possible
+                if hasattr(env, 'station_manager'):
+                    for station_id, station_data in env.station_manager.stations.items():
+                        queue_lengths.append(station_data.get("queue", 0))
+                    
+                    # Check ev_states for charging vehicles
+                    if hasattr(env, 'ev_states'):
+                        for ev_id, state in env.ev_states.items():
+                            if state.get("status") == "charging":
+                                cars_charged.add(ev_id)
+            except:
+                pass
 
             obs_dict = next_obs_dict
             
@@ -173,15 +233,52 @@ def train():
                 time.sleep(0.1)
         
         agent.save()
+
+        # Store for overall statistics
+        episode_rewards.append(episode_reward)
         
-        # Log Episode Stats
+        # Calculate episode statistics
         avg_q = total_q_values / q_count if q_count > 0 else 0
-        print(f"Episode {episode+1} Complete. Reward: {episode_reward:.2f}, Steps: {steps}, Avg Q: {avg_q:.2f}")
+        num_cars_charged = len(cars_charged)
+        num_cars_low_battery = len(cars_low_battery)
+        avg_queue = sum(queue_lengths) / len(queue_lengths) if queue_lengths else 0
+        max_queue = max(queue_lengths) if queue_lengths else 0
+        num_stations_used = len(stations_used)
+        
+        # Log Episode Stats in a human-readable way
+        print(f"\nEpisode {episode+1} summary:")
+        print(f"  Total reward: {episode_reward:.2f} "
+              f"(higher means fewer penalties for low battery / waiting)")
+        print(f"  Steps in simulation: {steps}")
+        print(f"  Average Q-value over visited state-action pairs: {avg_q:.2f}")
+        print(f"  Cars charged at least once: {num_cars_charged}")
+        print(f"  Cars that requested help (low battery at some point): {num_cars_low_battery}")
+        print(f"  Agent routing decisions made: {total_decisions}")
+        print(f"  Average queue length at stations: {avg_queue:.2f}")
+        print(f"  Maximum queue length at any station: {max_queue}")
+        print(f"  Number of distinct charging stations used: {num_stations_used}\n")
         
         with open(log_file, "a", newline="") as f:
             writer = csv.writer(f)
-            writer.writerow([episode+1, episode_reward, steps, agent.epsilon, avg_q])
+            writer.writerow([
+                episode+1, episode_reward, steps, agent.epsilon, avg_q,
+                num_cars_charged, num_cars_low_battery, total_decisions,
+                avg_queue, max_queue, num_stations_used
+            ])
     
+    # Final high-level training summary
+    if episode_rewards:
+        avg_reward_overall = np.mean(episode_rewards)
+        best_reward = np.max(episode_rewards)
+        print("=" * 70)
+        print("TRAINING COMPLETE")
+        print(f"  Episodes run: {num_episodes}")
+        print(f"  Average episode reward: {avg_reward_overall:.2f}")
+        print(f"  Best episode reward: {best_reward:.2f}")
+        print(f"\nDetailed per-episode metrics are available in:\n  {log_file}\n")
+    else:
+        print("No episodes were completed; no training statistics available.")
+
     env.close()
 
 if __name__ == "__main__":

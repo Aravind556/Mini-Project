@@ -14,6 +14,7 @@ from utils.astar_router import AStarRouter
 from utils.station_manager import StationManager
 from utils.dashboard import StationDashboard
 from utils.color_manager import ColorManager
+from utils.route_generator import generate_random_routes
 import random
 
 # Check for SUMO_HOME
@@ -35,16 +36,14 @@ class EVChargingEnv(gym.Env):
         self.station_manager = StationManager()
         
         # RL definition (Gymnasium Spaces)
-        # RL definition (Gymnasium Spaces)
-        # RL definition (Gymnasium Spaces)
-        self.action_space_size = 7  # 0: Keep, 1-6: Goto CS_0-5
+        self.action_space_size = 11  # 0: Keep, 1-10: Goto CS_0-9
         self.action_space = spaces.Discrete(self.action_space_size)
         
-        # Obs: [Bat, Dist1, Q1, ... Dist6, Q6]
-        self.observation_space_size = 13
+        # Obs: [Bat, Dist1, Q1, ... Dist10, Q10]
+        self.observation_space_size = 21  # 1 battery + 10 stations * 2 (dist, queue)
         # Dynamic bounds
-        low = [0] + [0, 0] * 6
-        high = [100] + [10000, 100] * 6
+        low = [0] + [0, 0] * 10
+        high = [100] + [10000, 100] * 10
         self.observation_space = spaces.Box(
             low=np.array(low), 
             high=np.array(high), 
@@ -67,6 +66,10 @@ class EVChargingEnv(gym.Env):
         self.station_pois_initialized = False
         self.poi_labels = {} # {station_id: {'charging': 'id', 'waiting': 'id'}}
         self.dashboard = None
+        
+        # Visualization: Signal Lines
+        # {ev_id: {'type': 'query'|'commit', 'lines': [poly_ids], 'timestamp': step}}
+        self.visual_signals = {} 
 
     def start_sumo(self):
         sumo_binary = "sumo-gui" if self.gui else "sumo"
@@ -103,20 +106,37 @@ class EVChargingEnv(gym.Env):
             time.sleep(3.0) # Wait for port release
         except:
             pass
+        
+        # Generate random EV routes for this episode so that
+        # SUMO starts with a different traffic pattern each run.
+        if options and options.get("skip_route_gen"):
+             print("[ENV] Skipping route generation (Using external/custom file).")
+        else:
+            try:
+                # You can change num_vehicles here if you want denser or sparser traffic.
+                num_routes = generate_random_routes(num_vehicles=15, output_file="routes/ev_routes.rou.xml")
+                print(f"[ENV] Randomized EV routes for this episode (vehicles: {num_routes}).")
+            except Exception as e:
+                print(f"Warning: Could not generate random routes: {e}")
             
         self.start_sumo()
         self.sim_step = 0
-        self.station_manager = StationManager() # Reset queues
+        # self.station_manager = StationManager() # CRITICAL BUG: Do not overwrite, use existing instance to preserve active status
+        self.station_manager.reset_queues() # New method to clear state without wiping config
         self.ev_states = {}
         
         # Reset logs
         self.step_logs = []
         self.station_pois_initialized = False
         self.poi_labels = {} # Clear dynamic labels
+        self.visual_signals = {} # Clear signals
         self._init_station_visuals()
         
         # Initial step to populate vehicles
-        traci.simulationStep()
+        # Run a few steps to let SUMO spawn vehicles
+        for _ in range(10):
+            traci.simulationStep()
+            self.sim_step += 1
         return {}, {} # obs_dict, info
 
     def _save_episode_summary(self):
@@ -127,17 +147,34 @@ class EVChargingEnv(gym.Env):
         df = pd.DataFrame(self.step_logs)
         
         # Metrics
-        # Avg Queue
-        avg_q0 = df['cs_0_queue'].mean()
-        avg_q1 = df['cs_1_queue'].mean()
+        # Avg Queue for all stations
+        queue_cols = [col for col in df.columns if 'queue' in col]
+        avg_queues = {col: df[col].mean() for col in queue_cols} if queue_cols else {}
+        max_queues = {col: df[col].max() for col in queue_cols} if queue_cols else {}
+        
+        # Count unique EVs that charged
+        unique_evs = df['ev_id'].nunique() if 'ev_id' in df.columns else 0
+        evs_that_charged = len(df[df['target'] != 'None']['ev_id'].unique()) if 'target' in df.columns else 0
+        
+        # Battery statistics
+        avg_battery = df['battery'].mean() if 'battery' in df.columns else 0
+        min_battery = df['battery'].min() if 'battery' in df.columns else 0
         
         summary = {
             "timestamp": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
             "episode_steps": len(df['timestep'].unique()),
-            "avg_queue_cs0": avg_q0,
-            "avg_queue_cs1": avg_q1,
+            "total_evs": unique_evs,
+            "evs_that_charged": evs_that_charged,
+            "avg_battery": avg_battery,
+            "min_battery": min_battery,
             "total_logs": len(df)
         }
+        
+        # Add queue metrics for all stations
+        for col in queue_cols:
+            summary[f"avg_{col}"] = avg_queues.get(col, 0)
+            summary[f"max_{col}"] = max_queues.get(col, 0)
+        
         self.episode_summaries.append(summary)
 
     def _init_station_visuals(self):
@@ -150,6 +187,10 @@ class EVChargingEnv(gym.Env):
             stations = self.station_manager.stations
             existing_pois = traci.poi.getIDList()
             for s_id in stations.keys():
+                # Skip inactive stations
+                if not stations[s_id].get("active", True):
+                    continue
+
                 try:
                     # Get Lane and Position
                     lane_id = traci.chargingstation.getLaneID(s_id)
@@ -166,19 +207,17 @@ class EVChargingEnv(gym.Env):
                     x, y = traci.simulation.convert2D(edge_id, mid_pos, laneIndex=lane_index)
                     self.station_positions[s_id] = (x, y)
                     
-                    # 1. Physical Map Markers (Colored Boxes)
-                    # BLUE Box for Charging Zone (Width of road, 20m long)
+                    # 1. Physical Map Markers (BLUE Box for Charging Zone)
                     c_box_id = f"box_c_{s_id}"
                     c_shape = [(x-10, y-2), (x+10, y-2), (x+10, y+2), (x-10, y+2)]
-                    traci.polygon.add(c_box_id, c_shape, (0, 0, 255, 120), fill=True, layer=100)
+                    traci.polygon.add(c_box_id, c_shape, (0, 0, 255, 150), fill=True, layer=100)
                     
-                    # ORANGE Line for Waiting Zone (Extending from the box)
+                    # ORANGE Line for Waiting Zone
                     w_box_id = f"box_w_{s_id}"
-                    # Grow ORANGE line downwards/away from the charger
-                    w_shape = [(x-10, y-10), (x+10, y-10), (x+10, y-2), (x-10, y-2)]
-                    traci.polygon.add(w_box_id, w_shape, (255, 165, 0, 120), fill=True, layer=100)
+                    w_shape = [(x-10, y-15), (x+10, y-15), (x+10, y-5), (x-10, y-5)]
+                    traci.polygon.add(w_box_id, w_shape, (255, 140, 0, 150), fill=True, layer=100)
 
-                    # 2. Status Labels (POIs) - Place labels much lower to keep road clear
+                    # 2. Status Labels (POIs)
                     c_id = f"{s_id} CHARGE: 0"
                     w_id = f"{s_id} QUEUE: 0"
                     
@@ -192,7 +231,26 @@ class EVChargingEnv(gym.Env):
                     traci.poi.add(w_id, x, y - 25, (255, 255, 255, 255), "W", layer=1000)
                     
                     self.poi_labels[s_id] = {'charging': c_id, 'waiting': w_id}
+
+                    # 3. Initialize Bar Graphs (RED for Charging, YELLOW for Queue)
+                    # These will be updated in _update_visualization
+                    bar_base_y = y + 12 # Start just above the blue box
                     
+                    # BAR 1: CHARGING (Left, RED)
+                    poly_c = f"poly_c_{s_id}"
+                    c_h = 1.0 # Initial height
+                    c_shape = [(x-10, bar_base_y), (x-2, bar_base_y), (x-2, bar_base_y + c_h), (x-10, bar_base_y + c_h)]
+                    c_color = (255, 0, 0, 240) # Bright RED
+                    traci.polygon.add(poly_c, c_shape, c_color, fill=True, layer=1000)
+                    
+                    # BAR 2: WAITING (Right, YELLOW)
+                    poly_w = f"poly_w_{s_id}"
+                    w_h = 1.0 # Initial height
+                    w_shape = [(x+2, bar_base_y), (x+10, bar_base_y), (x+10, bar_base_y + w_h), (x+2, bar_base_y + w_h)]
+                    w_color = (255, 255, 0, 240) # Bright YELLOW
+                    traci.polygon.add(poly_w, w_shape, w_color, fill=True, layer=1000)
+                    
+                    print(f"[ENV] Initialized visuals for active station: {s_id}")
                 except Exception as e:
                     print(f"Failed to init visuals for {s_id}: {e}")
                 
@@ -205,20 +263,52 @@ class EVChargingEnv(gym.Env):
         if not self.gui:
             return
             
-        # 0. Debug info
-        vehicle_ids = active_evs
+        # 0. Debug info - Filter to only existing vehicles to avoid TraCI Exception
+        all_traci_ids = set(traci.vehicle.getIDList())
+        vehicle_ids = [v for v in active_evs if v in all_traci_ids]
+        
+        if not vehicle_ids:
+            return
+
         all_traci_types = [traci.vehicle.getTypeID(v) for v in vehicle_ids]
         print(f"DEBUG Step {self.sim_step}: Total Cars={len(vehicle_ids)} | EvStates={len(self.ev_states)}")
         
         stations = self.station_manager.stations
-        counts = {sid: {"charging": 0, "waiting": 0} for sid in stations}
+        # Only include active stations in counts visualization
+        active_stations = [s for s, d in stations.items() if d.get("active", True)]
+        counts = {sid: {"charging": 0, "waiting": 0, "waiting_list": []} for sid in active_stations}
         
         # 1. Get Charging Counts using TraCI-Native calls (100% Accurate)
+        all_charging_vehicles = set()  # Track all vehicles currently charging
         for s_id in stations.keys():
             try:
                 # Actual cars plugged in
-                charging_ids = traci.chargingstation.getVehicleIDs(s_id)
-                counts[s_id]["charging"] = len(charging_ids)
+                charging_ids = list(traci.chargingstation.getVehicleIDs(s_id))
+                
+                # FALLBACK: Check lane occupancy if getVehicleIDs fails (common SUMO quirk)
+                # If a car is committed to this station AND is on its lane AND stopped
+                lane_id = stations[s_id]["edge"] + "_0"
+                specs = stations[s_id]
+                
+                try:
+                    on_lane = traci.lane.getLastStepVehicleIDs(lane_id)
+                    for v in on_lane:
+                        if v not in charging_ids and v in self.ev_states:
+                             # STRICT CHECK: Use stop state bitmask (Bit 6 = Charging Station)
+                             # This is more reliable than getParameter for some SUMO versions
+                             try:
+                                 stop_state = traci.vehicle.getStopState(v)
+                                 # Check bit 6 (64) -> "stopped at charging station"
+                                 if (stop_state & 64) != 0:
+                                      charging_ids.append(v)
+                             except:
+                                 pass
+                except:
+                    pass
+                
+                if s_id in counts:
+                     counts[s_id]["charging"] = len(set(charging_ids)) # Unique count
+                all_charging_vehicles.update(charging_ids)
                 
                 # Sync ev_states for these cars
                 for ev_id in charging_ids:
@@ -230,14 +320,22 @@ class EVChargingEnv(gym.Env):
         # 2. Calculate Waiting Counts (Committed cars not yet plugged in)
         for ev_id, state in self.ev_states.items():
             sid = state.get("committed_station")
-            if sid in counts:
-                status = state.get("status")
-                # If they are committed but NOT in the charging list, they are 'waiting'
-                try:
-                    if status != "charging":
-                        counts[sid]["waiting"] += 1
-                except:
-                    pass
+            if sid and sid in counts:
+                # Only count as waiting if:
+                # 1. They are committed to this station
+                # 2. They are NOT currently charging (not in all_charging_vehicles)
+                # 3. They are still in the simulation
+                if ev_id not in all_charging_vehicles:
+                    try:
+                        # Double check they're not charging
+                        if state.get("status") != "charging":
+                            counts[sid]["waiting"] += 1
+                            counts[sid]["waiting_list"].append(ev_id)
+                        else:
+                            # This should not happen if not in all_charging_vehicles, but for safety
+                            pass
+                    except:
+                        pass
         for s_id, data in counts.items():
             charging = data["charging"]
             waiting = data["waiting"]
@@ -273,30 +371,30 @@ class EVChargingEnv(gym.Env):
                 x, y = self.station_positions[s_id]
                 existing_polys = traci.polygon.getIDList()
                 
-                # BAR 1: CHARGING (Left, BLUE to match station)
+                # BAR 1: CHARGING (Left, BLUE)
                 poly_c = f"poly_c_{s_id}"
                 c_h = max(1.0, charging * 5.0) 
-                # Grow DOWNWARDS from y-35
                 c_base = y - 35
                 c_shape = [(x-10, c_base), (x-5, c_base), (x-5, c_base - c_h), (x-10, c_base - c_h)]
                 c_color = (0, 0, 255, 220) # BLUE
                 
                 if poly_c in existing_polys:
                     traci.polygon.setShape(poly_c, c_shape)
+                    traci.polygon.setColor(poly_c, c_color)
                 else:
                     traci.polygon.add(poly_c, c_shape, c_color, fill=True, layer=1000)
                 
                 # BAR 2: WAITING (Right, Orange)
                 poly_w = f"poly_w_{s_id}"
                 w_h = max(1.0, waiting * 5.0)
-                # Grow DOWNWARDS from y-35
                 w_base = y - 35
                 w_shape = [(x+5, w_base), (x+10, w_base), (x+10, w_base - w_h), (x+5, w_base - w_h)]
-                w_color = (255, 140, 0, 220) # Darker Orange for contrast
-                if waiting > 3: w_color = (255, 0, 0, 220)
+                w_color = (255, 140, 0, 220) # Orange
+                if waiting > 3: w_color = (255, 0, 0, 220) # Red if crowded
                 
                 if poly_w in existing_polys:
                     traci.polygon.setShape(poly_w, w_shape)
+                    traci.polygon.setColor(poly_w, w_color)
                 else:
                     traci.polygon.add(poly_w, w_shape, w_color, fill=True, layer=1000)
 
@@ -307,7 +405,13 @@ class EVChargingEnv(gym.Env):
 
         # Update Floating Dashboard
         if hasattr(self, 'dashboard') and self.dashboard:
-            self.dashboard.update(counts)
+            try:
+                self.dashboard.update(counts)
+            except:
+                pass
+
+        # 1.5 Update Signal Lines (Cleanup old ones)
+        self._update_signal_visuals()
 
         # 2. Update EV Colors
         for ev_id in active_evs:
@@ -336,11 +440,20 @@ class EVChargingEnv(gym.Env):
         
         # Manage EV lifecycles
         vehicle_ids = traci.vehicle.getIDList()
+        current_ev_ids = set(vehicle_ids)
+        
+        # PRUNE DEAD VEHICLES: Remove cars that left from self.ev_states
+        # This prevents the "Ghost Car" bug where queues grow indefinitely
+        to_remove = [ev for ev in self.ev_states if ev not in current_ev_ids]
+        for ev in to_remove:
+            # If the car was in a queue, the StationManager needs to know
+            state = self.ev_states[ev]
+            if state.get("committed_station"):
+                 print(f"DEBUG: Pruning ghost vehicle {ev} left simulation. Clearing state.")
+            del self.ev_states[ev]
+
         active_agents = []
         rewards = {}
-        
-        # REMOVED: Moved to the end of step() to ensure status updates are captured
-        # self._update_visualization(vehicle_ids)
         
         for ev_id in vehicle_ids:
             if traci.vehicle.getTypeID(ev_id) != "electric_car":
@@ -379,7 +492,7 @@ class EVChargingEnv(gym.Env):
             
         terminated = False
         truncated = False
-        if self.sim_step > 2000:
+        if self.sim_step > 20000:
             truncated = True
             
         obs = {agent: self._get_observation(agent) for agent in active_agents}
@@ -404,18 +517,10 @@ class EVChargingEnv(gym.Env):
                 # 1. Skip if committed to a station and not finished
                 is_committed = (ev_id in self.ev_states and self.ev_states[ev_id]["committed_station"] is not None)
                 if is_committed:
-                     r = traci.vehicle.getRoute(ev_id)
-                     idx = traci.vehicle.getRouteIndex(ev_id)
-                     if idx < len(r) - 1:
-                         continue
-                     # If we are at the last edge but committed
-                     if not traci.vehicle.isStopped(ev_id):
-                         # Missed the stop!
-                         print(f"DEBUG: {ev_id} Missed station! Resetting commitment to try again.")
-                         self.ev_states[ev_id]["committed_station"] = None
-                         # Allow falling through to roaming logic to keep moving
-                     else:
-                         continue
+                     # BE PATIENT: Let the vehicle arrive at its committed station.
+                     # We only intervene if it's stuck (handled in _update_ev_state)
+                     # or if it has physically left the station (handled in _check_charging_status).
+                     continue
                 
                 if traci.vehicle.isStopped(ev_id):
                     continue
@@ -492,6 +597,31 @@ class EVChargingEnv(gym.Env):
             "last_action": 0,
             "waiting_steps": 0
         }
+        
+        # Avoid Redundant/Error-Prone Initialization:
+        # If the vehicle already has a battery charge (e.g. from XML) or doesn't support the device,
+        # we skip the runtime setParameter to avoid console spam.
+        try:
+            # 1. Check if battery device exists and has a value
+            current_charge = traci.vehicle.getParameter(ev_id, "device.battery.actualBatteryCapacity")
+            
+            # If current_charge is valid and > 0, we assume it was handled by the Route XML
+            if current_charge and float(current_charge) > 0:
+                # print(f"DEBUG: {ev_id} already initialized via XML.")
+                return
+
+            # 2. Otherwise, try initialization (Fall back for purely random traffic)
+            max_cap = float(traci.vehicle.getParameter(ev_id, "device.battery.capacity") or 15000)
+            initial_soc = np.clip(np.random.normal(0.5, 0.15), 0.25, 0.90) 
+            current_energy = max_cap * initial_soc
+            
+            try:
+                traci.vehicle.setParameter(ev_id, "device.battery.charge", str(current_energy))
+            except:
+                # Silently fail if not supported - prevents console clutter
+                pass
+        except:
+            pass
 
     def _update_ev_state(self, ev_id):
         # Update battery, pos
@@ -529,74 +659,93 @@ class EVChargingEnv(gym.Env):
         # 1: Commit CS_0
         # 2: Commit CS_1
         
-        if action == 1:
-            print(f"DEBUG: {ev_id} Committing to CS_0")
-            self._commit_to_station(ev_id, "cs_0")
-        elif action == 2:
-            print(f"DEBUG: {ev_id} Committing to CS_1")
-            self._commit_to_station(ev_id, "cs_1")
-        elif action == 3:
-            print(f"DEBUG: {ev_id} Committing to CS_2")
-            self._commit_to_station(ev_id, "cs_2")
-        elif action == 4:
-            print(f"DEBUG: {ev_id} Committing to CS_3")
-            self._commit_to_station(ev_id, "cs_3")
-        elif action == 5:
-            print(f"DEBUG: {ev_id} Committing to CS_4")
-            self._commit_to_station(ev_id, "cs_4")
-        elif action == 6:
-            print(f"DEBUG: {ev_id} Committing to CS_5")
-            self._commit_to_station(ev_id, "cs_5")
+        target_station = None
+        if action == 1: target_station = "cs_0"
+        elif action == 2: target_station = "cs_1"
+        elif action == 3: target_station = "cs_2"
+        elif action == 4: target_station = "cs_3"
+        elif action == 5: target_station = "cs_4"
+        elif action == 6: target_station = "cs_5"
+        elif action == 7: target_station = "cs_6"
+        elif action == 8: target_station = "cs_7"
+        elif action == 9: target_station = "cs_8"
+        elif action == 10: target_station = "cs_9"
+            
+            
+        if target_station:
+            # VALIDATION: Only allow committing to Top 3 Nearest
+            # This prevents "teleporting" awareness or dumb far choices
+            if not self._is_station_valid_choice(ev_id, target_station):
+                 # print(f"DEBUG: {ev_id} chose FAR/INVALID station {target_station}. Ignoring.")
+                 return # Penalize? The time step cost is -0.1 already.
+            
+            print(f"DEBUG: {ev_id} Committing to {target_station}")
+            self._commit_to_station(ev_id, target_station)
+            
+            # VISUALIZATION: GREEN LINE (Commitment)
+            if self.gui and ev_id in self.ev_states:
+                # Clear previous query lines
+                self._clear_vehicle_signals(ev_id)
+                # Add commit line
+                self._add_signal_visual(ev_id, "commit", [target_station])
             
     def _commit_to_station(self, ev_id, station_id):
         current_edge = traci.vehicle.getRoadID(ev_id)
         # Fix for crash: Cannot route from internal edges (start with :)
         if current_edge.startswith(":") or not self.net.hasEdge(current_edge):
-             print(f"DEBUG: {ev_id} on internal edge {current_edge}, delaying commitment.")
              return
 
-
-        
-        # Route logic using A*
         info = self.station_manager.get_station_info(station_id)
+        if not info or not info.get("active", True):
+             return
+
         target_edge = info["edge"]
-        # current_edge already defined above
+        station_pos = info.get("pos", 20.0) 
         
-        # A* Route
+        # 1. Position Check: If already on edge, ensure we haven't passed it
+        if current_edge == target_edge:
+            try:
+                current_pos = traci.vehicle.getLanePosition(ev_id)
+                if current_pos > station_pos - 10.0: # 10m buffer for braking
+                    # Vehicle passed station. Force exit to circle back.
+                    out_edges = self.net.getEdge(target_edge).getOutgoing()
+                    if out_edges:
+                        next_edge = list(out_edges)[0].getID()
+                        traci.vehicle.changeTarget(ev_id, next_edge)
+                    return
+            except:
+                pass
+        
+        # 2. Routing logic using A*
         route_edges = self.router.find_route(current_edge, target_edge)
         if route_edges:
             try:
+                # Ensure target edge is included
+                if route_edges[-1] != target_edge:
+                    route_edges.append(target_edge)
+                
                 traci.vehicle.setRoute(ev_id, route_edges)
                 
-                # Use explicit setStop to ensure it works
-                # Lane ID: e.g. e_n_4_4_to_n_4_5_0
-                # We assume lane 0 for now as per XML
-                target_lane = target_edge + "_0" 
+                # 3. Apply Charging Stop
+                # setChargingStationStop is the most reliable API for charging devices
+                # Use a VERY LONG duration (20000s) to ensure they stay until we manually release them when full
+                traci.vehicle.setChargingStationStop(ev_id, station_id, duration=20000)
                 
-                # Flags: 0=STOP, 1=PARKING, 2=TRIGGERED, ...
-                # We want it to stop for a duration OR until charged. 
-                # For simplicity, fixed duration 300s (5 mins sim time) or use duration=2000 if we want it to fill up.
-                # Actually, 300s is fine.
-                
-                traci.vehicle.setStop(ev_id, target_edge, pos=info["pos"], laneIndex=0, duration=180, flags=0)
-                # print(f"DEBUG: Sent {ev_id} to {station_id} at {target_edge}")
-                
-                # SUCCESS: Now we commit
+                # Success: Now we commit
                 self.ev_states[ev_id]["committed_station"] = station_id
                 self.station_manager.increment_queue(station_id)
-            except Exception as e:
-                # print(f"Failed to set stop for {ev_id}: {e}")
-                # Ensure clean state
-                self.ev_states[ev_id]["committed_station"] = None
                 
-                # Force Departure (Circle Block)
-                # If we missed the stop, we need to get off this edge to try again
+            except Exception as e:
+                # If we catch a 'not downstream' or other routing error
+                self.ev_states[ev_id]["committed_station"] = None
                 try:
-                    out_edges = self.net.getEdge(target_edge).getOutgoing()
-                    if out_edges:
-                         next_edge = list(out_edges)[0].getID() # Deterministic escape
-                         traci.vehicle.changeTarget(ev_id, next_edge)
-                         # print(f"DEBUG: {ev_id} Forced to circle layout due to missed stop.")
+                    # Force move to avoid blocking the charger entrance/lane
+                    if current_edge == target_edge:
+                        out_edges = self.net.getEdge(target_edge).getOutgoing()
+                        if out_edges:
+                             next_edge = list(out_edges)[0].getID()
+                             # Replace current target to prevent stuck vehicle
+                             traci.vehicle.changeTarget(ev_id, next_edge)
                 except:
                     pass
 
@@ -615,22 +764,48 @@ class EVChargingEnv(gym.Env):
             edge = traci.vehicle.getRoadID(ev_id)
             speed = traci.vehicle.getSpeed(ev_id)
             is_stopped = traci.vehicle.isStopped(ev_id)
+            
+            # Check if vehicle is actually at the charging station using TraCI
+            try:
+                charging_stations = traci.chargingstation.getIDList()
+                if station_id in charging_stations:
+                    vehicles_at_station = traci.chargingstation.getVehicleIDs(station_id)
+                    is_at_station = ev_id in vehicles_at_station
+                else:
+                    is_at_station = False
+            except:
+                is_at_station = False
 
-            # must be at station edge AND actually stopped
-            if edge == info["edge"] and is_stopped and speed < 0.5:
-                if st["status"] != "charging":
+            # START CHARGING LOGIC
+            # must be at station edge AND actually stopped OR confirmed at station by TraCI
+            if (edge == info["edge"] and is_stopped and speed < 0.5) or is_at_station:
+                if st["status"] == "driving":
                     st["status"] = "charging"
                     print(f"DEBUG: {ev_id} STARTED CHARGING at {station_id}")
+                
+                # Check Battery Level for COMPLETION
+                bat_pct = self._get_battery_pct(ev_id)
+                if bat_pct >= 99.5 and st["status"] == "charging":
+                    print(f"DEBUG: {ev_id} FULLY CHARGED ({bat_pct:.1f}%). Releasing from station.")
+                    st["status"] = "full" # ONE-SHOT transition to avoid multiple resume() calls
+                    try:
+                        traci.vehicle.resume(ev_id)
+                    except Exception as e:
+                        print(f"Warning: Failed to resume {ev_id}: {e}")
                 return
 
-            # if it was charging and started moving -> done
-            if st["status"] == "charging" and speed > 0.5:
-                print(f"DEBUG: {ev_id} FINISHED CHARGING. Resetting.")
+            # FINISHED LOGIC
+            # If it was charging/full and started moving/left station -> done
+            if (st["status"] in ["charging", "full"]) and (speed > 0.5 or not is_at_station) and not is_stopped:
+                print(f"DEBUG: {ev_id} FINISHED CHARGING session. Leaving {station_id}.")
                 st["committed_station"] = None
                 st["status"] = "driving"
+                # Decrement queue when vehicle leaves
+                self.station_manager.decrement_queue(station_id)
                 return
 
-        except:
+        except Exception as e:
+            # print(f"Error checking charging status for {ev_id}: {e}")
             return
 
 
@@ -648,7 +823,8 @@ class EVChargingEnv(gym.Env):
         # Spec 7.1
         # [Battery, Dist1, Q1, Dist2, Q2, Speed]
         # Get targeted responses
-        responses = self.station_manager.handle_low_battery_signal(ev_id, None)
+        # responses = self.station_manager.handle_low_battery_signal(ev_id, None) 
+        # DEPRECATED: We now query specifically based on location. See below.
         
         bat = self._get_battery_pct(ev_id)
         obs = [bat]
@@ -656,27 +832,171 @@ class EVChargingEnv(gym.Env):
         
         current_edge = traci.vehicle.getRoadID(ev_id)
         
-        station_ids = ["cs_0", "cs_1", "cs_2", "cs_3", "cs_4", "cs_5"]
-        for sid in station_ids:
-            resp = responses.get(sid, {"location_edge": "None", "queue_length": 0})
-            s_edge = resp["location_edge"]
+        
+        
+        # 1. Local Map Check (Static Locations Only)
+        # Querying network for ALL queue lengths is unrealistic/expensive.
+        active_locations = self.station_manager.get_active_station_locations() # {sid: edge}
+        
+        candidates = [] # (dist, sid, edge)
+        
+        # Calculate distances locally (Onboard GPS simulation)
+        for sid, s_edge in active_locations.items():
             dist_val = 5000.0
-            
-            # Robust distance check: Avoid internal edges crash or bad math
-            if s_edge != "None" and not current_edge.startswith(":"):
+            if s_edge and not current_edge.startswith(":"):
                 try:
                     dist_val = traci.simulation.getDistanceRoad(current_edge, 0, s_edge, 0, isDriving=True)
-                    if dist_val < 0: dist_val = 5000.0 # Fallback for unreachable
+                    if dist_val < 0: dist_val = 5000.0 
                 except:
                     pass
+            candidates.append((dist_val, sid, s_edge))
             
-            obs.append(dist_val)
-            obs.append(float(resp["queue_length"]))
-            
-        # Speed removed to keep vector size 11
-        # obs.append(speed)
+        # 2. Filter: Find Top 3 Nearest Stations
+        candidates.sort(key=lambda x: x[0])
+        top_3 = candidates[:3]
+        top_3_sids = [x[1] for x in top_3]
         
+        # 3. Network Query: Ping ONLY the top 3 stations for status
+        # This is the "Ping" step. We only ask these specific stations.
+        ping_responses = self.station_manager.query_specific_stations(top_3_sids, ev_id)
+        
+        # 4. Construct Full Observation Vector (7 slots)
+        # For non-pinged stations, we assume they are "Invisible/Far/Bad"
+        
+        ordered_ids = ["cs_0", "cs_1", "cs_2", "cs_3", "cs_4", "cs_5", "cs_6", "cs_7", "cs_8", "cs_9"]
+        
+        for sid in ordered_ids:
+            if sid in ping_responses:
+                # We have real data
+                data = ping_responses[sid]
+                # Find the distance we already calculated
+                # Optimization: Could store in dict, but list is small
+                d = next((x[0] for x in top_3 if x[1] == sid), 5000.0)
+                obs.append(d)
+                obs.append(float(data["queue_length"]))
+            else:
+                # Masked / Not Queried
+                obs.append(5000.0) # Max distance
+                obs.append(99.0)   # Max queue (Unchecked)
+
+        # Visualize Signal (YELLOW LINES to Targets)
+        if self.gui:
+            valid_targets = [sid for sid in top_3_sids]
+            if valid_targets:
+                 self._add_signal_visual(ev_id, "query", valid_targets)
+
+
         return np.array(obs, dtype=np.float32)
+
+    # --- Signal Visualization Helpers ---
+    def _add_signal_visual(self, ev_id, sig_type, station_ids):
+        """Draw lines from EV to stations"""
+        if not self.gui: return
+        
+        # Clear existing for this EV
+        self._clear_vehicle_signals(ev_id)
+        
+        try:
+            ev_x, ev_y = traci.vehicle.getPosition(ev_id)
+        except:
+            return
+            
+        lines = []
+        color = (255, 255, 0, 180) if sig_type == "query" else (0, 255, 0, 255) # Yellow vs Green
+        width = 0.5 if sig_type == "query" else 1.0
+        
+        for sid in station_ids:
+            if sid in self.station_positions:
+                sx, sy = self.station_positions[sid]
+                
+                poly_id = f"sig_{ev_id}_{sid}_{self.sim_step}"
+                traci.polygon.add(poly_id, [(ev_x, ev_y), (sx, sy)], color, fill=False, lineWidth=width, layer=2000)
+                lines.append(poly_id)
+        
+        self.visual_signals[ev_id] = {
+            'type': sig_type,
+            'lines': lines,
+            'timestamp': self.sim_step
+        }
+
+    def _update_signal_visuals(self):
+        """Cleanup old signals"""
+        if not self.gui: return
+        
+        to_remove = []
+        for ev_id, data in self.visual_signals.items():
+            # Query lines last 1 step (flash), Commit lines last 50 steps (persist a bit)
+            age = self.sim_step - data['timestamp']
+            limit = 20 if data['type'] == 'commit' else 2
+            
+            if age > limit:
+                to_remove.append(ev_id)
+            else:
+                # Update line start position to follow car? 
+                # Doing so is expensive (delete/redraw). Let's keep them static traces or update if easy.
+                # Updating is better for "Connection".
+                if data['type'] == 'commit':
+                    self._update_line_positions(ev_id, data)
+
+        for ev_id in to_remove:
+            self._clear_vehicle_signals(ev_id)
+
+    def _update_line_positions(self, ev_id, data):
+        try:
+            ev_x, ev_y = traci.vehicle.getPosition(ev_id)
+            for poly_id in data['lines']:
+                # extracting station id from poly_id is messy, let's assume end points are static
+                # We can read current shape
+                shape = traci.polygon.getShape(poly_id)
+                if shape:
+                    # shape[0] is start, shape[1] is end
+                    # Update start to new EV pos
+                    new_shape = [(ev_x, ev_y), shape[1]]
+                    traci.polygon.setShape(poly_id, new_shape)
+        except:
+            pass
+
+    def _clear_vehicle_signals(self, ev_id):
+        if ev_id in self.visual_signals:
+            for poly_id in self.visual_signals[ev_id]['lines']:
+                try:
+                    traci.polygon.remove(poly_id)
+                except:
+                    pass
+            del self.visual_signals[ev_id]                
+    def _is_station_valid_choice(self, ev_id, target_sid):
+        """Returns True if target_sid is among the Top 3 Nearest Active Stations"""
+        # 1. Local Map Check
+        active_locations = self.station_manager.get_active_station_locations()
+        current_edge = traci.vehicle.getRoadID(ev_id)
+        
+        candidates = []
+        for sid, s_edge in active_locations.items():
+            dist_val = 5000.0
+            if s_edge and not current_edge.startswith(":"):
+                try:
+                    dist_val = traci.simulation.getDistanceRoad(current_edge, 0, s_edge, 0, isDriving=True)
+                    if dist_val < 0: dist_val = 5000.0
+                except:
+                    pass
+            candidates.append((dist_val, sid))
+            
+        candidates.sort(key=lambda x: x[0])
+        
+        # Consider ONLY stations within valid range (e.g. 3000m)
+        # and Top 3 nearest
+        valid_candidates = [x for x in candidates if x[0] < 3000.0]
+        top_3_valid = valid_candidates[:3]
+        
+        valid_sids = [x[1] for x in top_3_valid]
+        
+        is_valid = target_sid in valid_sids
+        if not is_valid and self.gui:
+             # print(f"DEBUG: Station {target_sid} invalid for {ev_id}. Candidates: {valid_sids}")
+             pass
+             
+        return is_valid
+
     def _calculate_reward(self, ev_id):
         # Spec 7.3
         
@@ -750,14 +1070,26 @@ class EVChargingEnv(gym.Env):
             # We don't track action per step unless it just happened.
             # Use 'active_decisions' if needed, but it's passed differently.
             # Simplified log
+            # Get status for this EV
+            ev_status = self.ev_states.get(ev_id, {}).get("status", "driving")
+            
             row = {
                 "timestep": self.sim_step,
                 "ev_id": ev_id,
                 "position": pos,
                 "battery": bat,
                 "target": target,
+                "status": ev_status,
                 "cs_0_queue": queues.get("cs_0", 0),
                 "cs_1_queue": queues.get("cs_1", 0),
+                "cs_2_queue": queues.get("cs_2", 0),
+                "cs_3_queue": queues.get("cs_3", 0),
+                "cs_4_queue": queues.get("cs_4", 0),
+                "cs_5_queue": queues.get("cs_5", 0),
+                "cs_6_queue": queues.get("cs_6", 0),
+                "cs_7_queue": queues.get("cs_7", 0),
+                "cs_8_queue": queues.get("cs_8", 0),
+                "cs_9_queue": queues.get("cs_9", 0),
                 "reward": rewards.get(ev_id, 0)
             }
             self.step_logs.append(row)

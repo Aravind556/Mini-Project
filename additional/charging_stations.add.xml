@@ -1,19 +1,27 @@
 <additional>
-    <!-- Charging Station 0 -->
+    <!-- Charging Station 0 (High - Center) -->
     <chargingStation id="cs_0" lane="e_n_4_4_to_n_4_5_0" startPos="5" endPos="45" power="300000" efficiency="0.95" rechargeDelay="0" chargeDelay="0"/>
 
-    <!-- Charging Station 1 -->
+    <!-- Charging Station 1 (High - Center) -->
     <chargingStation id="cs_1" lane="e_n_5_5_to_n_5_4_0" startPos="5" endPos="45" power="300000" efficiency="0.95" rechargeDelay="0" chargeDelay="0"/>
 
-    <!-- Charging Station 2 (Bottom Left) -->
-    <chargingStation id="cs_2" lane="e_n_1_1_to_n_1_2_0" startPos="5" endPos="45" power="300000" efficiency="0.95" rechargeDelay="0" chargeDelay="0"/>
+    <!-- Charging Station 2 (Medium - Mid) -->
+    <chargingStation id="cs_2" lane="e_n_3_3_to_n_3_4_0" startPos="5" endPos="45" power="300000" efficiency="0.95" rechargeDelay="0" chargeDelay="0"/>
 
-    <!-- Charging Station 3 (Top Right) -->
-    <chargingStation id="cs_3" lane="e_n_7_7_to_n_7_6_0" startPos="5" endPos="45" power="300000" efficiency="0.95" rechargeDelay="0" chargeDelay="0"/>
+    <!-- Charging Station 3 (Medium - Mid) -->
+    <chargingStation id="cs_3" lane="e_n_6_6_to_n_6_5_0" startPos="5" endPos="45" power="300000" efficiency="0.95" rechargeDelay="0" chargeDelay="0"/>
 
-    <!-- Charging Station 4 (Mid Left) -->
-    <chargingStation id="cs_4" lane="e_n_3_3_to_n_3_4_0" startPos="5" endPos="45" power="300000" efficiency="0.95" rechargeDelay="0" chargeDelay="0"/>
+    <!-- Charging Station 4 (Medium - Mid) -->
+    <chargingStation id="cs_4" lane="e_n_2_2_to_n_2_3_0" startPos="5" endPos="45" power="300000" efficiency="0.95" rechargeDelay="0" chargeDelay="0"/>
 
-    <!-- Charging Station 5 (New) -->
-    <chargingStation id="cs_5" lane="e_n_6_6_to_n_6_5_0" startPos="5" endPos="45" power="300000" efficiency="0.95" rechargeDelay="0" chargeDelay="0"/>
+    <!-- Charging Station 5 (Low - NW Corner) -->
+    <chargingStation id="cs_5" lane="e_n_0_0_to_n_0_1_0" startPos="5" endPos="45" power="300000" efficiency="0.95" rechargeDelay="0" chargeDelay="0"/>
+
+    <!-- Charging Station 6 (Low - SE Corner) -->
+    <chargingStation id="cs_6" lane="e_n_7_7_to_n_7_6_0" startPos="5" endPos="45" power="300000" efficiency="0.95" rechargeDelay="0" chargeDelay="0"/>
+    <!-- Potential New Stations for Study (Distant Neighborhood Alternatives) -->
+    <chargingStation id="cs_7" lane="e_n_4_1_to_n_4_2_0" startPos="5" endPos="45" power="300000" efficiency="0.95"/> <!-- 3 blocks from cs_0 (High) -->
+    <chargingStation id="cs_8" lane="e_n_7_2_to_n_7_3_0" startPos="5" endPos="45" power="300000" efficiency="0.95"/> <!-- 5 blocks from cs_3 (Medium) -->
+    <chargingStation id="cs_9" lane="e_n_0_2_to_n_0_3_0" startPos="5" endPos="45" power="300000" efficiency="0.95"/> <!-- 2 blocks from cs_6 (Low) -->
 </additional>
+

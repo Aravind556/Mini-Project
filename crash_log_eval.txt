@@ -1,22 +1,27 @@
 Traceback (most recent call last):
-  File "C:\My Files\Documents\SRM\Minor_Project\FMS\Mini-Project\rl\evaluate.py", line 53, in <module>
+  File "C:\Users\Aravind Chintalapati\Desktop\Mini-Project-1\Mini-Project\rl\evaluate.py", line 72, in <module>
     evaluate()
     ~~~~~~~~^^
-  File "C:\My Files\Documents\SRM\Minor_Project\FMS\Mini-Project\rl\evaluate.py", line 35, in evaluate
+  File "C:\Users\Aravind Chintalapati\Desktop\Mini-Project-1\Mini-Project\rl\evaluate.py", line 42, in evaluate
     obs_dict, rewards, terminated, truncated, info = env.step(action_dict)
                                                      ~~~~~~~~^^^^^^^^^^^^^
-  File "C:\My Files\Documents\SRM\Minor_Project\FMS\Mini-Project\env\ev_charging_env.py", line 371, in step
-    # FINAL VIZ UPDATE (Ensures charging status is accurate in counts)
-  File "C:\My Files\Documents\SRM\Minor_Project\FMS\Mini-Project\env\ev_charging_env.py", line 306, in _update_visualization
-    print(f"\r[DASHBOARD Step {self.sim_step}] {dash}", end="")
-        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "C:\My Files\Documents\SRM\Minor_Project\FMS\Mini-Project\utils\dashboard.py", line 39, in update
-    self.labels[sid]["charging"].config(text=str(data["charging"]))
-    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "C:\Users\praya\AppData\Local\Programs\Python\Python313\Lib\tkinter\__init__.py", line 1822, in configure
-    return self._configure('configure', cnf, kw)
-           ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^
-  File "C:\Users\praya\AppData\Local\Programs\Python\Python313\Lib\tkinter\__init__.py", line 1812, in _configure
-    self.tk.call(_flatten((self._w, cmd)) + self._options(cnf))
-    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-_tkinter.TclError: invalid command name ".!label5"
+  File "C:\Users\Aravind Chintalapati\Desktop\Mini-Project-1\Mini-Project\env\ev_charging_env.py", line 483, in step
+    self._update_visualization(vehicle_ids)
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^
+  File "C:\Users\Aravind Chintalapati\Desktop\Mini-Project-1\Mini-Project\env\ev_charging_env.py", line 268, in _update_visualization
+    all_traci_types = [traci.vehicle.getTypeID(v) for v in vehicle_ids]
+                       ~~~~~~~~~~~~~~~~~~~~~~~^^^
+  File "C:\Program Files (x86)\Eclipse\Sumo\tools\traci\_vehicle.py", line 380, in getTypeID
+    return self._getUniversal(tc.VAR_TYPE, vehID)
+           ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^
+  File "C:\Program Files (x86)\Eclipse\Sumo\tools\traci\domain.py", line 152, in _getUniversal
+    return _parse(self._retValFunc, varID, self._getCmd(varID, objectID, format, *values))
+                                           ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Program Files (x86)\Eclipse\Sumo\tools\traci\domain.py", line 157, in _getCmd
+    r = self._connection._sendCmd(self._cmdGetID, varID, objID, format, *values)
+  File "C:\Program Files (x86)\Eclipse\Sumo\tools\traci\connection.py", line 232, in _sendCmd
+    return self._sendExact()
+           ~~~~~~~~~~~~~~~^^
+  File "C:\Program Files (x86)\Eclipse\Sumo\tools\traci\connection.py", line 144, in _sendExact
+    raise TraCIException(err, prefix[1], _RESULTS[prefix[2]])
+traci.exceptions.TraCIException: Vehicle 'ev_8.0' is not known.

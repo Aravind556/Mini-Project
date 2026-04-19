@@ -10,13 +10,20 @@ sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from env.ev_charging_env import EVChargingEnv
 
 def evaluate():
-    # Run with GUI to visualize
+    # High‑level description for anyone reading the console
+    print("=== EV CHARGING RL EVALUATION ===")
+    print("This script loads the trained Q-learning agent and evaluates it in the")
+    print("SUMO-based EV charging environment. The agent uses a greedy policy")
+    print("(epsilon = 0.0) to route low-battery EVs to charging stations.\n")
+
+    # Run with GUI to visualize the behaviour in SUMO
     env = EVChargingEnv("city.sumocfg", gui=True)
-    agent = QLearningAgent(env.action_space_size, epsilon=0.0) # Greedy
+    agent = QLearningAgent(env.action_space_size, epsilon=0.0)  # Greedy policy during evaluation
     agent.load("q_table.pkl")
     
-    print("Starting Evaluation - Watch the GUI window (it will auto-start)")
-    print("!!! LIVE DASHBOARD WILL APPEAR BELOW IN THIS TERMINAL !!!")
+    print("The SUMO GUI window should open automatically.")
+    print("This terminal will show which actions the agent takes and a final")
+    print("summary of cumulative rewards per EV.\n")
     obs_dict, info = env.reset()
     done = False
     
@@ -30,7 +37,7 @@ def evaluate():
             state = discretize_state(obs)
             action = agent.get_action(state)
             action_dict[ev_id] = action
-            print(f"Step {step_count} | Agent {ev_id} chooses Action {action}")
+            print(f"[Decision] Step {step_count:4d} | EV {ev_id} -> Action {action}")
         
         obs_dict, rewards, terminated, truncated, info = env.step(action_dict)
         done = terminated or truncated
@@ -42,10 +49,22 @@ def evaluate():
             total_rewards[ev] = total_rewards.get(ev, 0) + r
             
         if step_count % 100 == 0:
-            print(f"Progress: Step {step_count} completed...")
-            
-    print("Evaluation Complete")
-    print("Total Rewards per Agent:", total_rewards)
+            print(f"[Progress] {step_count} simulation steps completed...")
+    
+    # Final evaluation summary
+    total_reward_all = sum(total_rewards.values())
+    num_evs = len(total_rewards)
+
+    print("\n=== EVALUATION COMPLETE ===")
+    print(f"Total simulation steps: {step_count}")
+    print(f"Number of EVs that received rewards: {num_evs}")
+    print(f"Total reward over all EVs: {total_reward_all:.2f}")
+    if num_evs > 0:
+        print(f"Average reward per EV: {total_reward_all / num_evs:.2f}")
+    print("\nDetailed reward per EV (more negative values usually mean more penalties")
+    print("for low battery or waiting in queues):")
+    print(total_rewards)
+
     env.close()
 
 if __name__ == "__main__":
